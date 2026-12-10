@@ -1,82 +1,115 @@
-# ЛР 4, часть 1 — иерархия классов на C++ (консольная социальная сеть)
+# ЛР 4, часть 2 — иерархия классов на Java (консольная социальная сеть)
 
-Абстрактный класс `BaseContent` (публикация: автор, текст, номер, реакции)
+Перенос иерархии из части 1 (C++): абстрактный класс `BaseContent`
 и его наследники `Post` (запись с комментариями) и `Comment` (комментарий).
-Классы `User` и `weak_ptr` из ЛР 3 сохранены.
+Классы без импортов: коллекции из `java.util` не используются, массивы растут вручную.
 
 ## Структура
 
 ```
-├── reactions.hpp / reactions.cpp     — Reactions: счётчик «нравится» (вложенный объект)
-├── basecontent.hpp / basecontent.cpp — BaseContent: абстрактный базовый класс
-├── comment.hpp / comment.cpp         — Comment (final): наследник
-├── post.hpp / post.cpp               — Post: наследник, содержит Comment
-├── user.hpp / user.cpp               — User: наблюдает за Post через weak_ptr (из ЛР 3)
-├── main.cpp                          — демонстрационная программа
+lab4-java/
+├── src/socialnetwork/
+│   ├── CopyMode.java     — режим копирования: SHALLOW / DEEP
+│   ├── Reactions.java    — счётчик «нравится» (вложенный объект)
+│   ├── BaseContent.java  — абстрактный базовый класс
+│   ├── Comment.java      — наследник (final)
+│   ├── Post.java         — наследник, содержит Comment
+│   ├── User.java         — пользователь, хранит ссылки на Post
+│   └── Main.java         — демонстрационная программа
 └── README.md
 ```
 
 ## Иерархия
 
 ```
-BaseContent (абстрактный: Inspect(), Clone() = 0)
-├── Post             — Inspect() выводит запись и её комментарии
-└── Comment (final)  — Inspect() выводит одну строку
+BaseContent (abstract: inspect(), copy())
+├── Post             — inspect() выводит запись и её комментарии
+└── Comment (final)  — inspect() выводит одну строку
 ```
-
-Запись и комментарий — оба «являются» публикацией, поэтому здесь наследование.
-`User` публикацией не является: он «имеет» записи (агрегация), наследования нет.
 
 ## Где что находится
 
 | Тема | Где |
 |---|---|
-| Абстрактный класс, `= 0` | `BaseContent::Inspect()`, `BaseContent::Clone()` |
-| `protected` | `BaseContent::Header()`, конструкторы копирования и перемещения, конструктор по умолчанию |
-| Конструктор базы в списке инициализации | `Post(author, text) : BaseContent{ author, text }`, то же у `Comment` |
-| Виртуальный деструктор | `virtual ~BaseContent()` |
-| Поверхностная копия | `CopyMode::Shallow`: копия делит `shared_ptr<Reactions>` |
-| Глубокая копия | `CopyMode::Deep`, конструктор копирования, `Clone()` |
-| `override` с вызовом базы / без | `Post::Describe()` / `Comment::Describe()` |
-| `final` | `class Comment final` |
-| Строки | `Header()` (конкатенация), `ContainsWord()` (`find`), `Preview()` (`substr`), `SameAuthor()` (сравнение) |
-| `this` | самоприсваивание и `return *this` в `operator=`, передача `*this` в `Comment::AttachTo()` |
-| `static` | `BaseContent::m_lastId`, `BaseContent::GetCreatedCount()` |
-| Правило пяти | `BaseContent`, `Post`, `Comment` |
-| Правило нуля | `Reactions` |
+| `abstract`, абстрактные методы | `BaseContent.inspect()`, `BaseContent.copy()` |
+| `protected` | `BaseContent.header()`, конструкторы `BaseContent(...)` |
+| Вызов конструктора базы | `super(author, text)` первой строкой в `Post` и `Comment` |
+| `@Override` с `super.method()` | `Post.describe()` |
+| `@Override` без вызова базы | `Comment.describe()` |
+| `final` | `final class Comment`, `protected final String header()` |
+| Поверхностная копия | `CopyMode.SHALLOW`: копия и оригинал делят один `Reactions` |
+| Глубокая копия | `CopyMode.DEEP`, конструкторы `Post(Post)`, `Comment(Comment)`, метод `copy()` |
+| `this` | `this.author = author`, `this(other, CopyMode.DEEP)`, `comment.attachTo(this)` |
+| `static` | `BaseContent.lastId`, `BaseContent.getCreatedCount()` |
+| `equals` и `hashCode` | `BaseContent`: публикации равны, если совпадают класс, автор и текст |
+| Строки | `header()`, `containsWord()` (`indexOf`), `preview()` (`substring`), `sameAuthor()` (`equals`) |
+
+## Важно про protected в Java
+
+В Java `protected` открывает член не только наследникам, но и **всему пакету**.
+`Main` лежит в том же пакете `socialnetwork`, поэтому формально `comment.header()`
+из `Main` скомпилируется. Из другого пакета этот вызов даёт ошибку
+`header() has protected access`. В C++ `protected` пакетов не знает.
+
+## Что отличается от C++ версии
+
+- Нет деструкторов, виртуального деструктора и правила трёх/пяти/нуля: память освобождает сборщик мусора.
+- Нет конструкторов по умолчанию и перемещения: они нигде не нужны.
+- Вместо `unique_ptr`/`shared_ptr` обычные ссылки: «общий» вложенный объект получается просто копированием ссылки.
+- Вместо `Clone()` метод `copy()`, вместо `Inspect()`/`Describe()` с `const` обычные методы.
 
 ## Требования
 
-Компилятор с поддержкой C++17.
+JDK 11 или новее (используется `String.isBlank`). Проверить: `javac -version`.
 
 ## Сборка
 
-MSVC (Developer PowerShell):
+PowerShell (Windows):
 
 ```powershell
-cl /EHsc /std:c++17 /utf-8 main.cpp user.cpp post.cpp comment.cpp basecontent.cpp reactions.cpp /Fe:app.exe
+javac -encoding UTF-8 -d out (Get-ChildItem src -Recurse -Filter *.java).FullName
 ```
 
-g++:
+bash (Linux / macOS):
 
+```bash
+javac -encoding UTF-8 -d out src/socialnetwork/*.java
 ```
-g++ -std=c++17 main.cpp user.cpp post.cpp comment.cpp basecontent.cpp reactions.cpp -o app
+
+Если файлы `.java` лежат прямо в папке проекта (без `src`), в PowerShell:
+
+```powershell
+javac -encoding UTF-8 -d out (Get-ChildItem *.java).FullName
 ```
 
 ## Запуск
 
+PowerShell (Windows):
+
 ```powershell
 chcp 65001
-.\app.exe
+java -cp out socialnetwork.Main
 ```
 
-## Что показывает main.cpp
+Если вместо русских букв кракозябры:
 
-1. Порядок конструкторов и деструкторов: база создаётся первой, уничтожается последней.
-2. Конструктор по умолчанию: `make_unique<Post[]>(2)`.
-3. Копирование и перемещение `Comment`.
-4. Уничтожение наследника через `unique_ptr<BaseContent>` (виртуальный деструктор).
-5. Поверхностная и глубокая копия: лайк через копию виден (или не виден) у оригинала.
-6. Массив `unique_ptr<BaseContent>` из разных наследников, `override`, `Clone()`, строки, `static`.
-7. Присваивание: проверка самоприсваивания, цепочка `c = a = b`.
-8. Иерархия вместе с `User` из ЛР 3.
+```powershell
+java "-Dfile.encoding=UTF-8" "-Dstdout.encoding=UTF-8" -cp out socialnetwork.Main
+```
+
+(кавычки обязательны, иначе PowerShell разрезает аргумент по точке).
+
+Linux / macOS:
+
+```
+java -cp out socialnetwork.Main
+```
+
+## Что показывает программа
+
+1. Порядок конструкторов: сначала база, затем наследник.
+2. Поверхностная и глубокая копия: лайк через копию виден (или не виден) у оригинала.
+3. Массив `BaseContent` из постов и комментариев, `@Override`, `copy()`.
+4. `equals` и `hashCode`: копия равна оригиналу по содержимому, но это другой объект.
+5. Строки, `static`, `this`.
+6. Иерархия вместе с `User`.
