@@ -1,13 +1,42 @@
 #include "basecontent.hpp"
 #include "comment.hpp"
+#include "errors.hpp"
+#include "icommentable.hpp"
+#include "moderator.hpp"
 #include "post.hpp"
+#include "reportpolicies.hpp"
 #include "user.hpp"
 
 #include <iostream>
 #include <memory>
-#include <utility>
+#include <stdexcept>
+#include <string_view>
 
 using namespace social_network;
+
+namespace
+{
+
+void ShowBinding(const BaseContent& content)
+{
+    std::cout << "  GetKind()  (не виртуальный, по типу ссылки): " << content.GetKind() << std::endl;
+    std::cout << "  Describe() (виртуальный, по типу объекта):   " << content.Describe() << std::endl;
+}
+
+void TryComment(BaseContent& content, std::string_view author, std::string_view text)
+{
+    if (auto* commentable = dynamic_cast<ICommentable*>(&content))
+    {
+        commentable->AddComment(author, text);
+        std::cout << "Комментарий добавлен" << std::endl;
+    }
+    else
+    {
+        std::cout << "[Отказ] К «" << content.Preview(2) << "» комментарии не добавляются" << std::endl;
+    }
+}
+
+} // namespace
 
 int main()
 {
@@ -17,121 +46,141 @@ int main()
     setlocale(LC_ALL, "ru_RU.UTF-8");
 #endif
 
-    std::cout << "===== 1. Порядок конструкторов и деструкторов (объект на стеке) =====" << std::endl;
+    std::cout << "===== 1. Интерфейс IReportable: Moderator работает с Post и Comment, не зная классов ====="
+              << std::endl;
+    Post post{ "ivan", "Хей это первая запись" };
+    Comment comment{ "masha", "Классный пост" };
+    Moderator moderator{ "Алиса", std::make_unique<StandardPolicy>() };
+    std::cout << "--- жалобы на запись:" << std::endl;
+    moderator.HandleComplaint(post, "anna", "оскорбление");
+    moderator.HandleComplaint(post, "boris", "спам");
+    std::cout << "--- жалоба на комментарий:" << std::endl;
+    moderator.HandleComplaint(comment, "anna", "спам");
+    std::cout << "--- ещё жалоба на запись:" << std::endl;
+    moderator.HandleComplaint(post, "petr", "реклама");
+    std::cout << std::endl;
+
+    std::cout << "===== 2. Динамическое конфигурирование: смена объекта поведения =====" << std::endl;
+    std::cout << "--- обычное правило:" << std::endl;
+    static_cast<void>(moderator.Review(comment));
+    moderator.SetPolicy(std::make_unique<StrictPolicy>());
+    std::cout << "--- то же самое количество жалоб, другое правило:" << std::endl;
+    static_cast<void>(moderator.Review(comment));
+    std::cout << std::endl;
+
+    std::cout << "===== 3. Жалоба автора на себя: исключение перехватывает Moderator =====" << std::endl;
+    moderator.HandleComplaint(post, "ivan", "жалоба на свою запись");
+    std::cout << std::endl;
+
+    std::cout << "===== 4. Раннее и позднее связывание (вызов через ссылку на BaseContent) =====" << std::endl;
+    std::cout << "Запись:" << std::endl;
+    ShowBinding(post);
+    std::cout << "Комментарий:" << std::endl;
+    ShowBinding(comment);
+    std::cout << "Для сравнения, вызов GetKind() через настоящий тип: " << post.GetKind() << ", "
+              << comment.GetKind() << std::endl;
+    std::cout << std::endl;
+
+    std::cout << "===== 5. dynamic_cast: комментировать можно только ICommentable =====" << std::endl;
+    TryComment(post, "anna", "Первый!");
+    TryComment(comment, "boris", "Ответ на комментарий");
+    post.Inspect();
+    std::cout << std::endl;
+
+    std::cout << "===== 6. Исключения: успех и нарушения правил =====" << std::endl;
+    std::cout << "--- запись создаётся и правится, затем пустая правка:" << std::endl;
+    try
     {
-        Comment comment{ "anna", "Первый!" };
-        std::cout << "Объект создан, выходим из блока:" << std::endl;
+        Post draft{ "petr", "Черновик" };
+        draft.EditText("Черновик, версия 2");
+        draft.Inspect();
+        draft.EditText("");
+        std::cout << "эта строка не выполнится" << std::endl;
+    }
+    catch (const EmptyTextError& error)
+    {
+        std::cout << "Перехвачено EmptyTextError: " << error.what() << std::endl;
+    }
+    catch (const SocialNetworkError& error)
+    {
+        std::cout << "Перехвачено SocialNetworkError: " << error.what() << std::endl;
+    }
+    catch (const std::exception& error)
+    {
+        std::cout << "Перехвачено std::exception: " << error.what() << std::endl;
+    }
+
+    std::cout << "--- создание записи с пустым текстом:" << std::endl;
+    try
+    {
+        auto bad = std::make_unique<Post>("ivan", "");
+        std::cout << "эта строка не выполнится" << std::endl;
+    }
+    catch (const EmptyTextError& error)
+    {
+        std::cout << "Перехвачено EmptyTextError: " << error.what() << std::endl;
+    }
+
+    std::cout << "--- пустой комментарий: запись остаётся прежней (строгая гарантия):" << std::endl;
+    try
+    {
+        post.AddComment("anon", "");
+    }
+    catch (const SocialNetworkError& error)
+    {
+        std::cout << "Перехвачено SocialNetworkError: " << error.what() << std::endl;
+    }
+    post.Inspect();
+
+    std::cout << "--- правка несуществующего комментария:" << std::endl;
+    try
+    {
+        post.EditComment(0, "Первый, исправлено");
+        std::cout << "Комментарий 0 исправлен" << std::endl;
+        post.EditComment(10, "несуществующий");
+    }
+    catch (const NoSuchCommentError& error)
+    {
+        std::cout << "Перехвачено NoSuchCommentError: " << error.what() << std::endl;
+    }
+
+    std::cout << "--- жалоба автора на свою запись напрямую (без Moderator):" << std::endl;
+    try
+    {
+        post.Report("ivan", "сам на себя");
+    }
+    catch (const SelfReportError& error)
+    {
+        std::cout << "Перехвачено SelfReportError: " << error.what() << std::endl;
+    }
+
+    std::cout << "--- пользователь: пустое имя и пустой указатель вместо записи:" << std::endl;
+    try
+    {
+        User nobody{ "" };
+    }
+    catch (const EmptyTextError& error)
+    {
+        std::cout << "Перехвачено EmptyTextError: " << error.what() << std::endl;
+    }
+
+    try
+    {
+        User ivan{ "ivan34" };
+        std::shared_ptr<Post> nothing{};
+        ivan.AddPost(nothing);
+    }
+    catch (const SocialNetworkError& error)
+    {
+        std::cout << "Перехвачено SocialNetworkError: " << error.what() << std::endl;
+    }
+    catch (const std::invalid_argument& error)
+    {
+        std::cout << "Перехвачено std::invalid_argument: " << error.what() << std::endl;
     }
     std::cout << std::endl;
 
-    std::cout << "===== 2. Конструктор по умолчанию: make_unique<Post[]> =====" << std::endl;
-    {
-        auto posts = std::make_unique<Post[]>(2);
-        posts[0].EditText("Пост 1");
-        posts[1].EditText("Пост 2");
-        posts[0].Inspect();
-        posts[1].Inspect();
-        std::cout << "Выходим из блока:" << std::endl;
-    }
-    std::cout << std::endl;
-
-    std::cout << "===== 3. Копирование и перемещение =====" << std::endl;
-    {
-        Comment original{ "masha", "Классный пост" };
-        std::cout << "--- копирование:" << std::endl;
-        Comment copy{ original };
-        std::cout << "--- перемещение:" << std::endl;
-        Comment moved{ std::move(copy) };
-        moved.Inspect();
-        std::cout << "Выходим из блока:" << std::endl;
-    }
-    std::cout << std::endl;
-
-    std::cout << "===== 4. Виртуальный деструктор: уничтожение через unique_ptr<BaseContent> =====" << std::endl;
-    {
-        std::unique_ptr<BaseContent> item = std::make_unique<Post>("ivan", "Запись под указателем на базу");
-        std::cout << "Уничтожаем через указатель на базовый класс:" << std::endl;
-        item.reset();
-        std::cout << "Указатель пуст: " << (item == nullptr ? "да" : "нет") << std::endl;
-    }
-    std::cout << std::endl;
-
-    std::cout << "===== 5. Поверхностная и глубокая копия =====" << std::endl;
-    {
-        Comment original{ "masha", "Классный пост" };
-        std::cout << "--- поверхностная копия (общие реакции):" << std::endl;
-        Comment shallow{ original, CopyMode::Shallow };
-        shallow.AddLike();
-        std::cout << "Лайк поставлен через копию. Оригинал:" << std::endl;
-        original.Inspect();
-        shallow.Inspect();
-
-        std::cout << "--- глубокая копия (свои реакции):" << std::endl;
-        Comment deep{ original };
-        deep.AddLike();
-        std::cout << "Лайк поставлен через глубокую копию. Оригинал:" << std::endl;
-        original.Inspect();
-        deep.Inspect();
-        std::cout << "Выходим из блока:" << std::endl;
-    }
-    std::cout << std::endl;
-
-    std::cout << "===== 6. Массив unique_ptr<BaseContent>, override, Clone() =====" << std::endl;
-    {
-        auto first = std::make_unique<Post>("ivan", "Хей это первая запись");
-        first->AddComment("anna", "Первый!");
-        first->AddComment("boris", "Второй");
-
-        std::unique_ptr<BaseContent> contents[3];
-        contents[0] = std::move(first);
-        contents[1] = std::make_unique<Comment>("masha", "Классный пост");
-        contents[2] = std::make_unique<Post>("petr", "Второй пост");
-
-        std::cout << "--- Inspect() через указатель на базу:" << std::endl;
-        for (const auto& item : contents)
-        {
-            item->Inspect();
-        }
-
-        std::cout << "--- Describe(): у поста дополняет базовый, у комментария заменяет:" << std::endl;
-        for (const auto& item : contents)
-        {
-            std::cout << item->Describe() << std::endl;
-        }
-
-        std::cout << "--- Clone() записи с комментариями:" << std::endl;
-        auto twin = contents[0]->Clone();
-        twin->AddLike();
-        std::cout << "Лайк поставлен клону. Оригинал и клон:" << std::endl;
-        contents[0]->Inspect();
-        twin->Inspect();
-
-        std::cout << "--- Строки:" << std::endl;
-        std::cout << "Есть слово «первая»: " << (contents[0]->ContainsWord("первая") ? "да" : "нет") << std::endl;
-        std::cout << "Есть слово «вторая»: " << (contents[0]->ContainsWord("вторая") ? "да" : "нет") << std::endl;
-        std::cout << "Preview(2): " << contents[0]->Preview(2) << std::endl;
-        std::cout << "Один автор у записей 0 и 1: " << (contents[0]->SameAuthor(*contents[1]) ? "да" : "нет")
-                  << std::endl;
-        std::cout << "Создано публикаций (static): " << BaseContent::GetCreatedCount() << std::endl;
-        std::cout << "Выходим из блока:" << std::endl;
-    }
-    std::cout << std::endl;
-
-    std::cout << "===== 7. Присваивание: проверка самоприсваивания и возврат *this =====" << std::endl;
-    {
-        Post a;
-        Post b{ "petr", "Запись для присваивания" };
-        Post c;
-        std::cout << "--- c = a = b (цепочка работает благодаря return *this):" << std::endl;
-        c = a = b;
-        std::cout << "--- самоприсваивание:" << std::endl;
-        Post& alias = a;
-        a = alias;
-        std::cout << "Выходим из блока:" << std::endl;
-    }
-    std::cout << std::endl;
-
-    std::cout << "===== 8. Иерархия и существующие классы: User =====" << std::endl;
+    std::cout << "===== 7. Иерархия вместе с User =====" << std::endl;
     {
         auto shared = std::make_shared<Post>("ivan34", "Пост в ленте пользователя");
         shared->AddComment("masha", "Читаю");

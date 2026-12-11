@@ -25,7 +25,7 @@ public:
     User(std::string_view username);
     User(const User&)            = delete;
     User& operator=(const User&) = delete;
-    ~User();
+    ~User() noexcept;
 
     void ChangeBio(std::string_view bio);
     void Inspect() const;

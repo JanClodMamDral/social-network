@@ -2,7 +2,10 @@
 
 #include "post.hpp"
 
+#include "errors.hpp"
+
 #include <iostream>
+#include <stdexcept>
 #include <utility>
 
 namespace social_network
@@ -12,16 +15,13 @@ User::User(std::string_view username)
 {
     if (username.empty())
     {
-        std::cout << "Ошибка: имя пользователя не может быть пустым. Присвоено имя по умолчанию" << std::endl;
-        m_username = "unknown";
+        throw EmptyTextError{ "имя пользователя" };
     }
-    else
-    {
-        m_username = std::string(username);
-    }
+
+    m_username = std::string(username);
 }
 
-User::~User()
+User::~User() noexcept
 {
     std::cout << "[User] уничтожается: " << m_username
               << " (записей в ленте: " << m_postsCount << ")" << std::endl;
@@ -55,8 +55,7 @@ void User::AddPost(const std::shared_ptr<Post>& post)
 {
     if (post == nullptr)
     {
-        std::cout << "Ошибка: нельзя добавить пустой указатель вместо записи" << std::endl;
-        return;
+        throw std::invalid_argument{ "нельзя добавить пустой указатель вместо записи" };
     }
 
     if (m_postsCount == m_postsCapacity)

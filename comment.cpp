@@ -21,7 +21,7 @@ Comment::Comment(const Comment& other, CopyMode mode)
     std::cout << "[Comment] копия: " << Header() << std::endl;
 }
 
-Comment::~Comment()
+Comment::~Comment() noexcept
 {
     std::cout << "[Comment] уничтожается: " << Header() << std::endl;
 }
@@ -39,6 +39,21 @@ std::unique_ptr<BaseContent> Comment::Clone() const
 std::string Comment::Describe() const
 {
     return "Комментарий " + Header() + " (лайков: " + std::to_string(GetLikesCount()) + ")";
+}
+
+void Comment::Report(std::string_view reporter, std::string_view reason)
+{
+    RegisterReport(reporter, reason);
+}
+
+int Comment::GetReportsCount() const
+{
+    return ReportsCount();
+}
+
+std::string Comment::GetKind() const
+{
+    return "комментарий";
 }
 
 void Comment::AttachTo(const BaseContent& parent) const

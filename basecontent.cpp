@@ -1,5 +1,7 @@
 #include "basecontent.hpp"
 
+#include "errors.hpp"
+
 #include <iostream>
 #include <utility>
 
@@ -21,20 +23,16 @@ BaseContent::BaseContent()
 }
 
 BaseContent::BaseContent(std::string_view author, std::string_view text)
-    : m_id{ NextId() }
-    , m_author{ author }
+    : m_author{ author }
     , m_reactions{ std::make_shared<Reactions>() }
 {
     if (text.empty())
     {
-        std::cout << "Ошибка: текст публикации не может быть пустым" << std::endl;
-        m_text = "[пустой текст отклонён]";
-    }
-    else
-    {
-        m_text = std::string(text);
+        throw EmptyTextError{ "текст публикации" };
     }
 
+    m_text = std::string(text);
+    m_id = NextId();
     std::cout << "[BaseContent] создаётся: #" << m_id << " [" << m_author << "]" << std::endl;
 }
 
@@ -56,6 +54,7 @@ BaseContent::BaseContent(const BaseContent& other, CopyMode mode)
 
 BaseContent::BaseContent(BaseContent&& other) noexcept
     : m_id{ other.m_id }
+    , m_reportsCount{ other.m_reportsCount }
     , m_author{ std::move(other.m_author) }
     , m_text{ std::move(other.m_text) }
     , m_reactions{ std::move(other.m_reactions) }
@@ -88,11 +87,12 @@ BaseContent& BaseContent::operator=(BaseContent&& other) noexcept
     m_author = std::move(other.m_author);
     m_text = std::move(other.m_text);
     m_reactions = std::move(other.m_reactions);
+    m_reportsCount = other.m_reportsCount;
     std::cout << "[BaseContent] перемещающее присваивание: #" << m_id << " <- #" << other.m_id << std::endl;
     return *this;
 }
 
-BaseContent::~BaseContent()
+BaseContent::~BaseContent() noexcept
 {
     std::cout << "[BaseContent] уничтожается: #" << m_id << std::endl;
 }
@@ -112,16 +112,36 @@ void BaseContent::AddLike()
     m_reactions->AddLike();
 }
 
-bool BaseContent::EditText(std::string_view newText)
+void BaseContent::EditText(std::string_view newText)
 {
     if (newText.empty())
     {
-        std::cout << "[Отказ] Текст публикации не может быть пустым, правка отклонена" << std::endl;
-        return false;
+        throw EmptyTextError{ "текст публикации" };
     }
 
     m_text = std::string(newText);
-    return true;
+}
+
+void BaseContent::RegisterReport(std::string_view reporter, std::string_view reason)
+{
+    if (reporter == m_author)
+    {
+        throw SelfReportError{ reporter };
+    }
+
+    ++m_reportsCount;
+    std::cout << "[BaseContent] жалоба на #" << m_id << " от " << reporter << " (" << reason
+              << "), всего жалоб: " << m_reportsCount << std::endl;
+}
+
+int BaseContent::ReportsCount() const
+{
+    return m_reportsCount;
+}
+
+std::string BaseContent::GetKind() const
+{
+    return "публикация";
 }
 
 int BaseContent::GetLikesCount() const

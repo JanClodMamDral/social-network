@@ -1,6 +1,9 @@
 #include "post.hpp"
 
+#include "errors.hpp"
+
 #include <iostream>
+#include <stdexcept>
 #include <utility>
 
 namespace social_network
@@ -71,7 +74,7 @@ Post& Post::operator=(Post&& other) noexcept
     return *this;
 }
 
-Post::~Post()
+Post::~Post() noexcept
 {
     std::cout << "[Post] уничтожается: " << Header()
               << " (комментариев: " << m_commentsCount << ")" << std::endl;
@@ -133,8 +136,7 @@ void Post::AddComment(std::unique_ptr<Comment> comment)
 {
     if (comment == nullptr)
     {
-        std::cout << "Ошибка: нельзя добавить пустой указатель вместо комментария" << std::endl;
-        return;
+        throw std::invalid_argument{ "нельзя добавить пустой указатель вместо комментария" };
     }
 
     if (m_commentsCount == m_commentsCapacity)
@@ -147,15 +149,29 @@ void Post::AddComment(std::unique_ptr<Comment> comment)
     ++m_commentsCount;
 }
 
-bool Post::EditComment(std::size_t index, std::string_view newText)
+void Post::EditComment(std::size_t index, std::string_view newText)
 {
     if (index >= m_commentsCount)
     {
-        std::cout << "[Отказ] Комментария с номером " << index << " не существует" << std::endl;
-        return false;
+        throw NoSuchCommentError{ index };
     }
 
-    return m_comments[index]->EditText(newText);
+    m_comments[index]->EditText(newText);
+}
+
+void Post::Report(std::string_view reporter, std::string_view reason)
+{
+    RegisterReport(reporter, reason);
+}
+
+int Post::GetReportsCount() const
+{
+    return ReportsCount();
+}
+
+std::string Post::GetKind() const
+{
+    return "запись";
 }
 
 } // namespace social_network

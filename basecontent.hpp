@@ -22,6 +22,7 @@ private:
     inline static int m_lastId{ 0 };
 
     int m_id{ 0 };
+    int m_reportsCount{ 0 };
     std::string m_author{};
     std::string m_text{};
     std::shared_ptr<Reactions> m_reactions{};
@@ -29,26 +30,29 @@ private:
     static int NextId();
 
 protected:
-    BaseContent();//конструктор
-    BaseContent(const BaseContent& other);//конструктор копирования
-    BaseContent(const BaseContent& other, CopyMode mode);//конструктор копирования с выбором поверх или глуб
-    BaseContent(BaseContent&& other) noexcept;//конструктор перемещения (&& ссылка на временный обьект)
-    BaseContent& operator=(const BaseContent& other);//оператор возвращ ссылку на сам обьект
+    BaseContent();
+    BaseContent(const BaseContent& other);
+    BaseContent(const BaseContent& other, CopyMode mode);
+    BaseContent(BaseContent&& other) noexcept;
+    BaseContent& operator=(const BaseContent& other);
     BaseContent& operator=(BaseContent&& other) noexcept;
 
+    void RegisterReport(std::string_view reporter, std::string_view reason);
+    [[nodiscard]] int ReportsCount() const;
     [[nodiscard]] std::string Header() const;
 
 public:
     BaseContent(std::string_view author, std::string_view text);
-    virtual ~BaseContent();
+    virtual ~BaseContent() noexcept;
 
     virtual void Inspect() const = 0;
     [[nodiscard]] virtual std::unique_ptr<BaseContent> Clone() const = 0;
     [[nodiscard]] virtual std::string Describe() const;
 
     void AddLike();
-    bool EditText(std::string_view newText);
+    void EditText(std::string_view newText);
 
+    [[nodiscard]] std::string GetKind() const;
     [[nodiscard]] int GetLikesCount() const;
     [[nodiscard]] bool ContainsWord(std::string_view word) const;
     [[nodiscard]] std::string Preview(std::size_t wordCount) const;
