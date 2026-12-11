@@ -1,24 +1,30 @@
+
 # ЛР 4, часть 1 — иерархия классов на C++ (консольная социальная сеть)
 
 Абстрактный класс `BaseContent` (публикация: автор, текст, номер, реакции)
 и его наследники `Post` (запись с комментариями) и `Comment` (комментарий).
 Классы `User` и `weak_ptr` из ЛР 3 сохранены.
 
+
 ## Структура
 
 ```
+
 ├── reactions.hpp / reactions.cpp     — Reactions: счётчик «нравится» (вложенный объект)
 ├── basecontent.hpp / basecontent.cpp — BaseContent: абстрактный базовый класс
 ├── comment.hpp / comment.cpp         — Comment (final): наследник
 ├── post.hpp / post.cpp               — Post: наследник, содержит Comment
 ├── user.hpp / user.cpp               — User: наблюдает за Post через weak_ptr (из ЛР 3)
 ├── main.cpp                          — демонстрационная программа
+=======
+
 └── README.md
 ```
 
 ## Иерархия
 
 ```
+
 BaseContent (абстрактный: Inspect(), Clone() = 0)
 ├── Post             — Inspect() выводит запись и её комментарии
 └── Comment (final)  — Inspect() выводит одну строку
@@ -80,3 +86,4 @@ chcp 65001
 6. Массив `unique_ptr<BaseContent>` из разных наследников, `override`, `Clone()`, строки, `static`.
 7. Присваивание: проверка самоприсваивания, цепочка `c = a = b`.
 8. Иерархия вместе с `User` из ЛР 3.
+=======
