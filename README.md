@@ -1,72 +1,69 @@
+# ЛР 5, часть 1 — полиморфизм на C++ (консольная социальная сеть)
 
-# ЛР 4, часть 1 — иерархия классов на C++ (консольная социальная сеть)
-
-Абстрактный класс `BaseContent` (публикация: автор, текст, номер, реакции)
-и его наследники `Post` (запись с комментариями) и `Comment` (комментарий).
-Классы `User` и `weak_ptr` из ЛР 3 сохранены.
-
+Продолжение ЛР 4: иерархия `BaseContent` → `Post`, `Comment` дополнена интерфейсами,
+объектом поведения (правило модерации) и исключениями.
 
 ## Структура
 
 ```
-
-├── reactions.hpp / reactions.cpp     — Reactions: счётчик «нравится» (вложенный объект)
-├── basecontent.hpp / basecontent.cpp — BaseContent: абстрактный базовый класс
-├── comment.hpp / comment.cpp         — Comment (final): наследник
-├── post.hpp / post.cpp               — Post: наследник, содержит Comment
-├── user.hpp / user.cpp               — User: наблюдает за Post через weak_ptr (из ЛР 3)
-├── main.cpp                          — демонстрационная программа
-=======
-
+├── errors.hpp                  — исключения: SocialNetworkError и наследники
+├── ireportable.hpp             — интерфейс IReportable («можно пожаловаться»)
+├── icommentable.hpp            — интерфейс ICommentable («можно комментировать»)
+├── ireportpolicy.hpp           — интерфейс объекта поведения IReportPolicy
+├── reportpolicies.hpp          — StrictPolicy, StandardPolicy
+├── moderator.hpp / .cpp        — Moderator: хранит правило в unique_ptr<IReportPolicy>
+├── reactions.hpp / .cpp        — Reactions (из ЛР 4)
+├── basecontent.hpp / .cpp      — BaseContent (абстрактный)
+├── comment.hpp / .cpp          — Comment (final): BaseContent + IReportable
+├── post.hpp / .cpp             — Post: BaseContent + IReportable + ICommentable
+├── user.hpp / .cpp             — User (из ЛР 3)
+├── main.cpp                    — демонстрационная программа
 └── README.md
 ```
 
-## Иерархия
+## Схема классов
 
 ```
+                 BaseContent (абстрактный)         IReportable    ICommentable
+                  ├── Post ───────────────────────────┘ ──────────────┘
+                  └── Comment (final) ────────────────┘            (комментарии не комментируют)
 
-BaseContent (абстрактный: Inspect(), Clone() = 0)
-├── Post             — Inspect() выводит запись и её комментарии
-└── Comment (final)  — Inspect() выводит одну строку
+IReportPolicy (объект поведения) ← StrictPolicy, StandardPolicy
+Moderator ──владеет──▶ unique_ptr<IReportPolicy>;  работает с IReportable&
 ```
-
-Запись и комментарий — оба «являются» публикацией, поэтому здесь наследование.
-`User` публикацией не является: он «имеет» записи (агрегация), наследования нет.
 
 ## Где что находится
 
-| Тема | Где |
+| Пункт задания | Где |
 |---|---|
-| Абстрактный класс, `= 0` | `BaseContent::Inspect()`, `BaseContent::Clone()` |
-| `protected` | `BaseContent::Header()`, конструкторы копирования и перемещения, конструктор по умолчанию |
-| Конструктор базы в списке инициализации | `Post(author, text) : BaseContent{ author, text }`, то же у `Comment` |
-| Виртуальный деструктор | `virtual ~BaseContent()` |
-| Поверхностная копия | `CopyMode::Shallow`: копия делит `shared_ptr<Reactions>` |
-| Глубокая копия | `CopyMode::Deep`, конструктор копирования, `Clone()` |
-| `override` с вызовом базы / без | `Post::Describe()` / `Comment::Describe()` |
-| `final` | `class Comment final` |
-| Строки | `Header()` (конкатенация), `ContainsWord()` (`find`), `Preview()` (`substr`), `SameAuthor()` (сравнение) |
-| `this` | самоприсваивание и `return *this` в `operator=`, передача `*this` в `Comment::AttachTo()` |
-| `static` | `BaseContent::m_lastId`, `BaseContent::GetCreatedCount()` |
-| Правило пяти | `BaseContent`, `Post`, `Comment` |
-| Правило нуля | `Reactions` |
+| Интерфейс `I*`, без полей, `virtual` деструктор | `IReportable`, `ICommentable`, `IReportPolicy` |
+| Работа через интерфейс | `Moderator::HandleComplaint(IReportable&)`, `Moderator::Review(const IReportable&)` |
+| Множественное наследование | `Post : BaseContent, IReportable, ICommentable`; `Comment : BaseContent, IReportable` |
+| Раннее связывание | невиртуальный `GetKind()` (скрыт в `Post` и `Comment`) |
+| Позднее связывание | виртуальный `Describe()` |
+| `dynamic_cast` | `TryComment()` в `main.cpp`: `dynamic_cast<ICommentable*>` |
+| Конфигурирование (динамическое) | `Moderator::SetPolicy()`, правила `StrictPolicy` / `StandardPolicy` |
+| Свои исключения | `EmptyTextError`, `SelfReportError`, `NoSuchCommentError` (наследники `SocialNetworkError : std::runtime_error`) |
+| Где создаются (`throw`) | `BaseContent` (пустой текст, жалоба на себя), `Post::EditComment`, `User`, `Moderator` |
+| Где перехватываются | `Moderator::HandleComplaint` (жалоба отклоняется), блоки `try` в `main` |
+| `noexcept` | деструкторы, перемещающие конструкторы и присваивания |
 
 ## Требования
 
-Компилятор с поддержкой C++17.
+Компилятор с поддержкой C++17 и RTTI (для `dynamic_cast`; в MSVC включён по умолчанию).
 
 ## Сборка
 
 MSVC (Developer PowerShell):
 
 ```powershell
-cl /EHsc /std:c++17 /utf-8 main.cpp user.cpp post.cpp comment.cpp basecontent.cpp reactions.cpp /Fe:app.exe
+cl /EHsc /std:c++17 /utf-8 main.cpp user.cpp post.cpp comment.cpp basecontent.cpp reactions.cpp moderator.cpp /Fe:app.exe
 ```
 
 g++:
 
 ```
-g++ -std=c++17 main.cpp user.cpp post.cpp comment.cpp basecontent.cpp reactions.cpp -o app
+g++ -std=c++17 main.cpp user.cpp post.cpp comment.cpp basecontent.cpp reactions.cpp moderator.cpp -o app
 ```
 
 ## Запуск
@@ -78,12 +75,11 @@ chcp 65001
 
 ## Что показывает main.cpp
 
-1. Порядок конструкторов и деструкторов: база создаётся первой, уничтожается последней.
-2. Конструктор по умолчанию: `make_unique<Post[]>(2)`.
-3. Копирование и перемещение `Comment`.
-4. Уничтожение наследника через `unique_ptr<BaseContent>` (виртуальный деструктор).
-5. Поверхностная и глубокая копия: лайк через копию виден (или не виден) у оригинала.
-6. Массив `unique_ptr<BaseContent>` из разных наследников, `override`, `Clone()`, строки, `static`.
-7. Присваивание: проверка самоприсваивания, цепочка `c = a = b`.
-8. Иерархия вместе с `User` из ЛР 3.
-=======
+1. `Moderator` принимает жалобы на `Post` и `Comment` через `IReportable`.
+2. Динамическое конфигурирование: то же число жалоб, другое правило, другой вердикт.
+3. Жалоба автора на себя: исключение перехватывает `Moderator`.
+4. Раннее (`GetKind()`) и позднее (`Describe()`) связывание через `BaseContent&`.
+5. `dynamic_cast`: запись можно комментировать, комментарий нельзя.
+6. Исключения: успешное действие и нарушения правил, свёртка стека (деструктор `Post` печатается
+   до перехвата), строгая гарантия (запись остаётся прежней после неудачного `AddComment`).
+7. Иерархия вместе с `User`.
