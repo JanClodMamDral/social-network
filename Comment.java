@@ -1,30 +1,36 @@
 package socialnetwork;
 
-public class Comment {
-    private final String author;
-    private String text;
-
+public final class Comment extends BaseContent {
     public Comment(String author, String text) {
-        this.author = author;
-        if (text == null || text.isBlank()) {
-            System.out.println("Ошибка: текст комментария не может быть пустым");
-            this.text = "[пустой комментарий отклонён]";
-        } else {
-            this.text = text;
-        }
+        super(author, text);
+        System.out.println("[Comment] создаётся: " + header());
     }
 
-    public boolean edit(String newText) {
-        if (newText == null || newText.isBlank()) {
-            System.out.println("[Отказ] Текст комментария не может быть пустым, правка отклонена");
-            return false;
-        }
-        text = newText;
-        return true;
+    public Comment(Comment other) {
+        this(other, CopyMode.DEEP);
+    }
+
+    public Comment(Comment other, CopyMode mode) {
+        super(other, mode);
+        System.out.println("[Comment] копия: " + header());
     }
 
     @Override
-    public String toString() {
-        return "Комментарий от " + author + ": \"" + text + "\"";
+    public void inspect() {
+        System.out.println(describe());
+    }
+
+    @Override
+    public BaseContent copy() {
+        return new Comment(this);
+    }
+
+    @Override
+    public String describe() {
+        return "Комментарий " + header() + " (лайков: " + getLikesCount() + ")";
+    }
+
+    public void attachTo(BaseContent parent) {
+        System.out.println("[Comment] прикреплён к записи «" + parent.preview(3) + "»");
     }
 }

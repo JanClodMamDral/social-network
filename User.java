@@ -39,12 +39,7 @@ public class User {
         System.out.println("---Лента пользователя " + username + "---");
         System.out.println("О себе: " + bio);
         for (int i = 0; i < postsCount; i++) {
-            System.out.println(posts[i]);
+            posts[i].inspect();
         }
-    }
-
-    @Override
-    public String toString() {
-        return "Пользователь " + username + " (записей: " + postsCount + ")";
     }
 }
