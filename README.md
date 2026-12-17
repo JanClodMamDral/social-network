@@ -1,11 +1,15 @@
+
 # ЛР 5, часть 1 — полиморфизм на C++ (консольная социальная сеть)
 
 Продолжение ЛР 4: иерархия `BaseContent` → `Post`, `Comment` дополнена интерфейсами,
 объектом поведения (правило модерации) и исключениями.
+=======
+
 
 ## Структура
 
 ```
+
 ├── errors.hpp                  — исключения: SocialNetworkError и наследники
 ├── ireportable.hpp             — интерфейс IReportable («можно пожаловаться»)
 ├── icommentable.hpp            — интерфейс ICommentable («можно комментировать»)
@@ -32,10 +36,13 @@ IReportPolicy (объект поведения) ← StrictPolicy, StandardPolicy
 Moderator ──владеет──▶ unique_ptr<IReportPolicy>;  работает с IReportable&
 ```
 
+=======
+
 ## Где что находится
 
 | Пункт задания | Где |
 |---|---|
+
 | Интерфейс `I*`, без полей, `virtual` деструктор | `IReportable`, `ICommentable`, `IReportPolicy` |
 | Работа через интерфейс | `Moderator::HandleComplaint(IReportable&)`, `Moderator::Review(const IReportable&)` |
 | Множественное наследование | `Post : BaseContent, IReportable, ICommentable`; `Comment : BaseContent, IReportable` |
@@ -51,29 +58,43 @@ Moderator ──владеет──▶ unique_ptr<IReportPolicy>;  работа
 ## Требования
 
 Компилятор с поддержкой C++17 и RTTI (для `dynamic_cast`; в MSVC включён по умолчанию).
+=======
+
 
 ## Сборка
 
-MSVC (Developer PowerShell):
+PowerShell (Windows):
 
 ```powershell
+
 cl /EHsc /std:c++17 /utf-8 main.cpp user.cpp post.cpp comment.cpp basecontent.cpp reactions.cpp moderator.cpp /Fe:app.exe
-```
-
-g++:
+=======
 
 ```
+
+bash (Linux / macOS):
+
+```bash
+javac -encoding UTF-8 -d out src/socialnetwork/*.java
+```
+
 g++ -std=c++17 main.cpp user.cpp post.cpp comment.cpp basecontent.cpp reactions.cpp moderator.cpp -o app
+=======
+
+
 ```
 
 ## Запуск
 
+PowerShell (Windows):
+
 ```powershell
 chcp 65001
-.\app.exe
+java -cp out socialnetwork.Main
 ```
 
-## Что показывает main.cpp
+Если вместо русских букв кракозябры:
+
 
 1. `Moderator` принимает жалобы на `Post` и `Comment` через `IReportable`.
 2. Динамическое конфигурирование: то же число жалоб, другое правило, другой вердикт.
@@ -83,3 +104,5 @@ chcp 65001
 6. Исключения: успешное действие и нарушения правил, свёртка стека (деструктор `Post` печатается
    до перехвата), строгая гарантия (запись остаётся прежней после неудачного `AddComment`).
 7. Иерархия вместе с `User`.
+=======
+
