@@ -1,62 +1,75 @@
-# ЛР 5, часть 2 — полиморфизм на Java (консольная социальная сеть)
 
-Перенос части 1 (C++) на Java: интерфейсы, множественное наследование, раннее и позднее
-связывание, `instanceof`, `Comparable`, объект поведения и исключения с блоком `finally`.
+# ЛР 5, часть 1 — полиморфизм на C++ (консольная социальная сеть)
+
+Продолжение ЛР 4: иерархия `BaseContent` → `Post`, `Comment` дополнена интерфейсами,
+объектом поведения (правило модерации) и исключениями.
+=======
+
 
 ## Структура
 
 ```
-lab5-java/
-├── src/socialnetwork/
-│   ├── Reportable.java            — интерфейс «можно пожаловаться»
-│   ├── Commentable.java           — интерфейс «можно комментировать»
-│   ├── ReportPolicy.java          — интерфейс объекта поведения
-│   ├── StrictPolicy.java          — правило: скрыть после 1 жалобы
-│   ├── StandardPolicy.java        — правило: скрыть после 3 жалоб
-│   ├── Moderator.java             — хранит ReportPolicy, обрабатывает жалобы (try/catch/finally)
-│   ├── SocialNetworkException.java, EmptyTextException.java,
-│   │   SelfReportException.java, NoSuchCommentException.java — свои исключения
-│   ├── CopyMode.java, Reactions.java — из ЛР 4
-│   ├── BaseContent.java           — абстрактный базовый класс
-│   ├── Comment.java               — final: extends BaseContent implements Reportable
-│   ├── Post.java                  — extends BaseContent implements Reportable, Commentable, Comparable<Post>
-│   ├── User.java                  — пользователь
-│   └── Main.java                  — демонстрационная программа
+
+├── errors.hpp                  — исключения: SocialNetworkError и наследники
+├── ireportable.hpp             — интерфейс IReportable («можно пожаловаться»)
+├── icommentable.hpp            — интерфейс ICommentable («можно комментировать»)
+├── ireportpolicy.hpp           — интерфейс объекта поведения IReportPolicy
+├── reportpolicies.hpp          — StrictPolicy, StandardPolicy
+├── moderator.hpp / .cpp        — Moderator: хранит правило в unique_ptr<IReportPolicy>
+├── reactions.hpp / .cpp        — Reactions (из ЛР 4)
+├── basecontent.hpp / .cpp      — BaseContent (абстрактный)
+├── comment.hpp / .cpp          — Comment (final): BaseContent + IReportable
+├── post.hpp / .cpp             — Post: BaseContent + IReportable + ICommentable
+├── user.hpp / .cpp             — User (из ЛР 3)
+├── main.cpp                    — демонстрационная программа
 └── README.md
 ```
+
+## Схема классов
+
+```
+                 BaseContent (абстрактный)         IReportable    ICommentable
+                  ├── Post ───────────────────────────┘ ──────────────┘
+                  └── Comment (final) ────────────────┘            (комментарии не комментируют)
+
+IReportPolicy (объект поведения) ← StrictPolicy, StandardPolicy
+Moderator ──владеет──▶ unique_ptr<IReportPolicy>;  работает с IReportable&
+```
+
+=======
 
 ## Где что находится
 
 | Пункт задания | Где |
 |---|---|
-| `interface` без префикса `I` | `Reportable`, `Commentable`, `ReportPolicy` |
-| Работа через интерфейс | `Moderator.handleComplaint(Reportable ...)`, `Moderator.review(Reportable)` |
-| Множественное наследование | `class Post extends BaseContent implements Reportable, Commentable, Comparable<Post>` |
-| Раннее связывание | `static`-метод `kind()` скрывается в `Post` и `Comment`; вызов через ссылку `BaseContent` выбирает версию по типу ссылки |
-| Позднее связывание | `describe()` (все обычные методы Java виртуальны) |
-| `instanceof` | `Main.tryComment()`: `content instanceof Commentable` |
-| `Comparable` | `Post.compareTo()` (по числу лайков), `Arrays.sort(posts)` |
-| Динамическое конфигурирование | `Moderator.setPolicy()`, `StrictPolicy` / `StandardPolicy` |
-| Свои исключения | наследники `SocialNetworkException extends RuntimeException` |
-| `finally` | `Moderator.handleComplaint()`, `Main.editAndReport()` |
 
-## Как получить раннее связывание в Java
-
-Все обычные методы Java виртуальны, поэтому раннее связывание даёт только то, что нельзя
-переопределить: `static`-методы (они скрываются, а не переопределяются, и выбираются по типу
-ссылки), `private` и `final` методы, а также обращение к полям.
+| Интерфейс `I*`, без полей, `virtual` деструктор | `IReportable`, `ICommentable`, `IReportPolicy` |
+| Работа через интерфейс | `Moderator::HandleComplaint(IReportable&)`, `Moderator::Review(const IReportable&)` |
+| Множественное наследование | `Post : BaseContent, IReportable, ICommentable`; `Comment : BaseContent, IReportable` |
+| Раннее связывание | невиртуальный `GetKind()` (скрыт в `Post` и `Comment`) |
+| Позднее связывание | виртуальный `Describe()` |
+| `dynamic_cast` | `TryComment()` в `main.cpp`: `dynamic_cast<ICommentable*>` |
+| Конфигурирование (динамическое) | `Moderator::SetPolicy()`, правила `StrictPolicy` / `StandardPolicy` |
+| Свои исключения | `EmptyTextError`, `SelfReportError`, `NoSuchCommentError` (наследники `SocialNetworkError : std::runtime_error`) |
+| Где создаются (`throw`) | `BaseContent` (пустой текст, жалоба на себя), `Post::EditComment`, `User`, `Moderator` |
+| Где перехватываются | `Moderator::HandleComplaint` (жалоба отклоняется), блоки `try` в `main` |
+| `noexcept` | деструкторы, перемещающие конструкторы и присваивания |
 
 ## Требования
 
-JDK 11 или новее (используется `String.isBlank`). Проверить: `javac -version`.
-Единственный импорт: `java.util.Arrays` (для `Arrays.sort`).
+Компилятор с поддержкой C++17 и RTTI (для `dynamic_cast`; в MSVC включён по умолчанию).
+=======
+
 
 ## Сборка
 
 PowerShell (Windows):
 
 ```powershell
-javac -encoding UTF-8 -d out (Get-ChildItem src -Recurse -Filter *.java).FullName
+
+cl /EHsc /std:c++17 /utf-8 main.cpp user.cpp post.cpp comment.cpp basecontent.cpp reactions.cpp moderator.cpp /Fe:app.exe
+=======
+
 ```
 
 bash (Linux / macOS):
@@ -65,10 +78,10 @@ bash (Linux / macOS):
 javac -encoding UTF-8 -d out src/socialnetwork/*.java
 ```
 
-Если файлы `.java` лежат прямо в папке проекта (без `src`), в PowerShell:
+g++ -std=c++17 main.cpp user.cpp post.cpp comment.cpp basecontent.cpp reactions.cpp moderator.cpp -o app
+=======
 
-```powershell
-javac -encoding UTF-8 -d out (Get-ChildItem *.java).FullName
+
 ```
 
 ## Запуск
@@ -82,25 +95,14 @@ java -cp out socialnetwork.Main
 
 Если вместо русских букв кракозябры:
 
-```powershell
-java "-Dfile.encoding=UTF-8" "-Dstdout.encoding=UTF-8" -cp out socialnetwork.Main
-```
 
-(кавычки обязательны, иначе PowerShell разрезает аргумент по точке).
-
-Linux / macOS:
-
-```
-java -cp out socialnetwork.Main
-```
-
-## Что показывает программа
-
-1. `Moderator` принимает жалобы на `Post` и `Comment` через `Reportable`.
+1. `Moderator` принимает жалобы на `Post` и `Comment` через `IReportable`.
 2. Динамическое конфигурирование: то же число жалоб, другое правило, другой вердикт.
-3. Жалоба автора на себя: исключение перехватывает `Moderator`, `finally` всё равно выполняется.
-4. Раннее (`kind()`) и позднее (`describe()`) связывание через ссылку `BaseContent`.
-5. `instanceof`: запись можно комментировать, комментарий нет.
-6. `Comparable`: сортировка записей по числу лайков.
-7. Исключения: успех и нарушения правил, `finally` после успеха и после исключения.
-8. Иерархия вместе с `User`.
+3. Жалоба автора на себя: исключение перехватывает `Moderator`.
+4. Раннее (`GetKind()`) и позднее (`Describe()`) связывание через `BaseContent&`.
+5. `dynamic_cast`: запись можно комментировать, комментарий нельзя.
+6. Исключения: успешное действие и нарушения правил, свёртка стека (деструктор `Post` печатается
+   до перехвата), строгая гарантия (запись остаётся прежней после неудачного `AddComment`).
+7. Иерархия вместе с `User`.
+=======
+
