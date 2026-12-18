@@ -9,6 +9,7 @@
 #include <memory>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace social_network
 {
@@ -16,11 +17,8 @@ namespace social_network
 class Post : public BaseContent, public IReportable, public ICommentable
 {
 private:
-    std::unique_ptr<std::unique_ptr<Comment>[]> m_comments{};
-    std::size_t m_commentsCount{ 0 };
-    std::size_t m_commentsCapacity{ 0 };
+    std::vector<std::shared_ptr<Comment>> m_comments{};
 
-    void GrowComments();
     void CopyCommentsFrom(const Post& other);
 
 public:
@@ -42,7 +40,8 @@ public:
     [[nodiscard]] std::string GetKind() const;
 
     void AddComment(std::string_view author, std::string_view text) override;
-    void AddComment(std::unique_ptr<Comment> comment);
+    void AddComment(std::shared_ptr<Comment> comment);
+    [[nodiscard]] std::size_t CountAuthorReplies() const;
     void EditComment(std::size_t index, std::string_view newText);
 };
 

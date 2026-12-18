@@ -53,6 +53,16 @@ public:
     void AddLike();
     void EditText(std::string_view newText);
 
+    [[nodiscard]] int GetId() const
+    {
+        return m_id;
+    }
+
+    [[nodiscard]] std::string_view GetAuthor() const
+    {
+        return m_author;
+    }
+
     [[nodiscard]] std::string GetKind() const;
     [[nodiscard]] int GetLikesCount() const;
     [[nodiscard]] bool ContainsWord(std::string_view word) const;
