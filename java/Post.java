@@ -1,12 +1,13 @@
 package socialnetwork;
 
+import java.util.ArrayList;
+import java.util.List;
+
 public class Post extends BaseContent implements Reportable, Commentable, Comparable<Post> {
-    private Comment[] comments;
-    private int commentsCount;
+    private final List<Comment> comments = new ArrayList<>();
 
     public Post(String author, String text) {
         super(author, text);
-        this.comments = new Comment[4];
         System.out.println("[Post] создаётся: " + header());
     }
 
@@ -16,35 +17,33 @@ public class Post extends BaseContent implements Reportable, Commentable, Compar
 
     public Post(Post other, CopyMode mode) {
         super(other, mode);
-        this.comments = new Comment[other.comments.length];
-        for (int i = 0; i < other.commentsCount; i++) {
-            this.comments[i] = new Comment(other.comments[i]);
-        }
-        this.commentsCount = other.commentsCount;
+        other.comments.stream().map(Comment::new).forEach(comments::add);
         System.out.println("[Post] копия: " + header()
-                + " (комментариев скопировано: " + commentsCount + ")");
+                + " (комментариев скопировано: " + comments.size() + ")");
     }
 
     @Override
     public void addComment(String author, String commentText) {
-        if (commentsCount == comments.length) {
-            Comment[] bigger = new Comment[comments.length * 2];
-            for (int i = 0; i < commentsCount; i++) {
-                bigger[i] = comments[i];
-            }
-            comments = bigger;
+        addComment(new Comment(author, commentText));
+    }
+
+    public void addComment(Comment comment) {
+        if (comment == null) {
+            throw new IllegalArgumentException("нельзя добавить пустой комментарий");
         }
-        Comment comment = new Comment(author, commentText);
-        comments[commentsCount] = comment;
-        commentsCount++;
+        comments.add(comment);
         comment.attachTo(this);
     }
 
+    public long countAuthorReplies() {
+        return comments.stream().filter(comment -> this.sameAuthor(comment)).count();
+    }
+
     public void editComment(int index, String newText) {
-        if (index < 0 || index >= commentsCount) {
+        if (index < 0 || index >= comments.size()) {
             throw new NoSuchCommentException(index);
         }
-        comments[index].editText(newText);
+        comments.get(index).editText(newText);
     }
 
     public static String kind() {
@@ -69,10 +68,10 @@ public class Post extends BaseContent implements Reportable, Commentable, Compar
     @Override
     public void inspect() {
         System.out.println(describe());
-        for (int i = 0; i < commentsCount; i++) {
+        comments.forEach(comment -> {
             System.out.print("    ");
-            comments[i].inspect();
-        }
+            comment.inspect();
+        });
     }
 
     @Override
@@ -82,6 +81,6 @@ public class Post extends BaseContent implements Reportable, Commentable, Compar
 
     @Override
     public String describe() {
-        return super.describe() + ", комментариев: " + commentsCount;
+        return super.describe() + ", комментариев: " + comments.size();
     }
 }
