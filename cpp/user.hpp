@@ -4,6 +4,7 @@
 #include <memory>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace social_network
 {
@@ -15,11 +16,7 @@ class User
 private:
     std::string m_username{};
     std::string m_bio{};
-    std::unique_ptr<std::weak_ptr<Post>[]> m_posts{};
-    std::size_t m_postsCount{ 0 };
-    std::size_t m_postsCapacity{ 0 };
-
-    void GrowPosts();
+    std::vector<std::weak_ptr<Post>> m_posts{};
 
 public:
     User(std::string_view username);
