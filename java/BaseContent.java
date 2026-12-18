@@ -90,6 +90,19 @@ public abstract class BaseContent {
         return text.indexOf(word) >= 0;
     }
 
+    Reactions getReactions() {
+        return new Reactions(reactions);
+    }
+
+    public String preview() {
+        return preview(3);
+    }
+
+    @Override
+    public String toString() {
+        return describe();
+    }
+
     public String preview(int wordCount) {
         if (wordCount <= 0) {
             return "...";
