@@ -1,25 +1,27 @@
 package socialnetwork;
 
+import java.util.function.Function;
+
 public class Moderator {
     private final String name;
-    private ReportPolicy policy;
+    private Function<Integer, Boolean> policy;
     private int processedCount;
 
-    public Moderator(String name, ReportPolicy policy) {
+    public Moderator(String name, Function<Integer, Boolean> policy) {
         if (policy == null) {
             throw new IllegalArgumentException("правило модерации не задано");
         }
         this.name = name;
         this.policy = policy;
-        System.out.println("[Moderator] создан: " + name + ", правило: " + policy.getName());
+        System.out.println("[Moderator] создан: " + name);
     }
 
-    public void setPolicy(ReportPolicy policy) {
+    public void setPolicy(Function<Integer, Boolean> policy) {
         if (policy == null) {
             throw new IllegalArgumentException("правило модерации не задано");
         }
         this.policy = policy;
-        System.out.println("[Moderator] " + name + ": правило заменено на «" + policy.getName() + "»");
+        System.out.println("[Moderator] " + name + ": правило заменено");
     }
 
     public void handleComplaint(Reportable target, String reporter, String reason) {
@@ -36,8 +38,8 @@ public class Moderator {
 
     public boolean review(Reportable target) {
         int reports = target.getReportsCount();
-        boolean hide = policy.shouldHide(reports);
-        System.out.println("[Moderator] " + name + " (" + policy.getName() + "): жалоб " + reports
+        boolean hide = policy.apply(reports);
+        System.out.println("[Moderator] " + name + ": жалоб " + reports
                 + " -> " + (hide ? "скрыть" : "оставить"));
         return hide;
     }

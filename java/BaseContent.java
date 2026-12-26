@@ -82,6 +82,14 @@ public abstract class BaseContent {
         text = newText;
     }
 
+    public int getId() {
+        return id;
+    }
+
+    public String getAuthor() {
+        return author;
+    }
+
     public int getLikesCount() {
         return reactions.getLikesCount();
     }
