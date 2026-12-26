@@ -1,9 +1,8 @@
 #pragma once
 
 #include "ireportable.hpp"
-#include "ireportpolicy.hpp"
 
-#include <memory>
+#include <functional>
 #include <string>
 #include <string_view>
 
@@ -14,15 +13,15 @@ class Moderator
 {
 private:
     std::string m_name{};
-    std::unique_ptr<IReportPolicy> m_policy{};
+    std::function<bool(int)> m_policy{};
 
 public:
-    Moderator(std::string_view name, std::unique_ptr<IReportPolicy> policy);
+    Moderator(std::string_view name, std::function<bool(int)> policy);
     Moderator(const Moderator&)            = delete;
     Moderator& operator=(const Moderator&) = delete;
     ~Moderator() noexcept;
 
-    void SetPolicy(std::unique_ptr<IReportPolicy> policy);
+    void SetPolicy(std::function<bool(int)> policy);
     void HandleComplaint(IReportable& target, std::string_view reporter, std::string_view reason) const;
     bool Review(const IReportable& target) const;
 };

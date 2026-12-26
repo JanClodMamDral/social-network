@@ -4,6 +4,7 @@
 
 #include "errors.hpp"
 
+#include <algorithm>
 #include <iostream>
 #include <stdexcept>
 #include <utility>
@@ -24,21 +25,7 @@ User::User(std::string_view username)
 User::~User() noexcept
 {
     std::cout << "[User] уничтожается: " << m_username
-              << " (записей в ленте: " << m_postsCount << ")" << std::endl;
-}
-
-void User::GrowPosts()
-{
-    const std::size_t newCapacity = (m_postsCapacity == 0) ? 4 : m_postsCapacity * 2;
-
-    auto newPosts = std::make_unique<std::weak_ptr<Post>[]>(newCapacity);
-    for (std::size_t i = 0; i < m_postsCount; ++i)
-    {
-        newPosts[i] = std::move(m_posts[i]);
-    }
-
-    m_posts = std::move(newPosts);
-    m_postsCapacity = newCapacity;
+              << " (записей в ленте: " << m_posts.size() << ")" << std::endl;
 }
 
 void User::ChangeBio(std::string_view bio)
@@ -58,22 +45,15 @@ void User::AddPost(const std::shared_ptr<Post>& post)
         throw std::invalid_argument{ "нельзя добавить пустой указатель вместо записи" };
     }
 
-    if (m_postsCount == m_postsCapacity)
-    {
-        GrowPosts();
-    }
-
-    m_posts[m_postsCount] = post;
-    ++m_postsCount;
+    m_posts.emplace_back(post);
 }
 
 void User::ShowFeed() const
 {
     std::cout << "---Лента пользователя " << m_username << "---" << std::endl;
     Inspect();
-    for (std::size_t i = 0; i < m_postsCount; ++i)
-    {
-        if (const auto post = m_posts[i].lock())
+    std::ranges::for_each(m_posts, [](const auto& entry) {
+        if (const auto post = entry.lock())
         {
             post->Inspect();
         }
@@ -81,20 +61,14 @@ void User::ShowFeed() const
         {
             std::cout << "[запись удалена]" << std::endl;
         }
-    }
+    });
 }
 
 std::size_t User::CountAlivePosts() const
 {
-    std::size_t alive = 0;
-    for (std::size_t i = 0; i < m_postsCount; ++i)
-    {
-        if (!m_posts[i].expired())
-        {
-            ++alive;
-        }
-    }
-    return alive;
+    return std::ranges::count_if(m_posts, [](const auto& entry) {
+        return !entry.expired();
+    });
 }
 
 } // namespace social_network
